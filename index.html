@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Day — Tasks & Reminders</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --panel:#ffffff; --ink:#1d2129; --muted:#6b7280;
+    --line:#e6e8ec; --accent:#4f46e5; --accent-soft:#eef0ff;
+    --imp:#e11d48; --imp-soft:#fff1f3; --done:#9aa1ab;
+    --over:#b91c1c; --over-soft:#fef2f2; --today:#b45309; --today-soft:#fffbeb;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#14161a; --panel:#1c1f26; --ink:#e8eaed; --muted:#9aa1ab;
+      --line:#2a2e37; --accent:#8b86ff; --accent-soft:#23233a;
+      --imp:#fb7185; --imp-soft:#2a1a22; --done:#5b616b;
+      --over:#f87171; --over-soft:#2a1818; --today:#fbbf24; --today-soft:#2a2410;
+      --shadow:0 1px 2px rgba(0,0,0,.3);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--ink); line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:22px 18px 80px}
+  header{margin-bottom:18px}
+  .date{color:var(--muted);font-size:13px;letter-spacing:.02em;text-transform:uppercase;font-weight:600}
+  h1{margin:2px 0 0;font-size:27px;font-weight:700;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:14px;margin-top:4px}
+
+  /* composer */
+  .composer{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:var(--shadow);margin:18px 0 14px}
+  .composer .row1{display:flex;gap:8px;align-items:center}
+  #task{flex:1;border:none;background:transparent;color:var(--ink);font-size:16px;padding:8px 6px;outline:none}
+  #task::placeholder{color:var(--muted)}
+  .addbtn{border:none;background:var(--accent);color:#fff;font-weight:600;font-size:15px;border-radius:10px;padding:9px 16px;cursor:pointer;flex-shrink:0}
+  .addbtn:active{transform:translateY(1px)}
+  .micbtn{border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:17px;border-radius:10px;padding:7px 11px;cursor:pointer;flex-shrink:0;line-height:1}
+  .micbtn:hover{border-color:var(--accent)}
+  .micbtn.listening{color:#fff;background:var(--imp);border-color:var(--imp);animation:pulse 1s infinite}
+  .micbtn.hidden{display:none}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+  .row2{display:flex;gap:8px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);flex-wrap:wrap}
+  .toggle-imp{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer}
+  .toggle-imp.on{color:var(--imp);border-color:var(--imp);background:var(--imp-soft)}
+  .when{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+  .when input{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:5px 8px;font-size:13px;font-family:inherit}
+
+  /* tabs */
+  .tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px}
+  .tab{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:999px;padding:7px 14px;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  .tab .count{opacity:.7;font-weight:600;margin-left:4px}
+
+  /* list */
+  .group-label{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:16px 2px 8px}
+  ul{list-style:none;margin:0;padding:0}
+  li.item{display:flex;align-items:flex-start;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;box-shadow:var(--shadow);position:relative}
+  li.item.important{border-left:3px solid var(--imp)}
+  li.item.overdue{border-left:3px solid var(--over)}
+  .check{flex-shrink:0;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);cursor:pointer;margin-top:1px;display:flex;align-items:center;justify-content:center;transition:.12s}
+  .check:hover{border-color:var(--accent)}
+  .check.done{background:var(--accent);border-color:var(--accent)}
+  .check.done svg{display:block}
+  .check svg{display:none;width:12px;height:12px}
+  .body{flex:1;min-width:0}
+  .text{font-size:15.5px;word-wrap:break-word}
+  li.done .text{color:var(--done);text-decoration:line-through}
+  .meta{display:flex;gap:10px;align-items:center;margin-top:4px;flex-wrap:wrap}
+  .badge{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:4px}
+  .badge.imp{color:var(--imp);background:var(--imp-soft)}
+  .badge.due{color:var(--muted);background:var(--accent-soft)}
+  .badge.due.over{color:var(--over);background:var(--over-soft)}
+  .badge.due.today{color:var(--today);background:var(--today-soft)}
+  .rowbtns{display:flex;gap:4px;flex-shrink:0}
+  .iconbtn{border:none;background:transparent;color:var(--muted);cursor:pointer;padding:5px;border-radius:7px;font-size:15px;line-height:1}
+  .iconbtn:hover{background:var(--bg)}
+  .iconbtn.star.on{color:var(--imp)}
+  .empty{text-align:center;color:var(--muted);padding:48px 20px;font-size:15px}
+  .empty .big{font-size:34px;margin-bottom:8px}
+  footer{margin-top:28px;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12.5px;flex-wrap:wrap;gap:8px}
+  .link{color:var(--accent);cursor:pointer;background:none;border:none;font-size:12.5px;font-weight:600;padding:0}
+  .notif{display:inline-flex;align-items:center;gap:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="date" id="todayLabel"></div>
+    <h1>My Day</h1>
+    <div class="sub" id="summary"></div>
+  </header>
+
+  <div class="composer">
+    <div class="row1">
+      <input id="task" type="text" placeholder="Add a task…" autocomplete="off">
+      <button class="micbtn" id="mic" type="button" title="Speak a task" aria-label="Speak a task">🎤</button>
+      <button class="addbtn" id="add">Add</button>
+    </div>
+    <div class="row2">
+      <button class="toggle-imp" id="impToggle" type="button">★ Important</button>
+      <span class="when">⏰ <input id="due" type="datetime-local"></span>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+  <div id="list"></div>
+
+  <footer>
+    <span class="notif">
+      <button class="link" id="notifBtn">🔔 Enable reminders</button>
+    </span>
+    <span><span id="doneCount">0</span> done · <button class="link" id="clearDone">Clear completed</button></span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var KEY = "myday.tasks.v1";
+  var tasks = [];
+  var filter = "today";
+  var composeImportant = false;
+
+  /* ---------- storage (per-browser, best effort) ---------- */
+  function load(){
+    try{ var raw = localStorage.getItem(KEY); if(raw) tasks = JSON.parse(raw) || []; }
+    catch(e){ tasks = []; }
+    if(!Array.isArray(tasks)) tasks = [];
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(tasks)); }catch(e){}
+  }
+
+  /* ---------- helpers ---------- */
+  function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+  function startOfDay(d){ var x=new Date(d); x.setHours(0,0,0,0); return x; }
+  function esc(s){ return (s||"").replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+
+  function dueState(t){
+    if(!t.due) return null;
+    var now = new Date();
+    var d = new Date(t.due);
+    if(isNaN(d)) return null;
+    var today = startOfDay(now).getTime();
+    var day = startOfDay(d).getTime();
+    if(!t.done && d < now) return "over";
+    if(day === today) return "today";
+    return "future";
+  }
+  function fmtDue(iso){
+    var d = new Date(iso); if(isNaN(d)) return "";
+    var now = new Date();
+    var opts = {hour:"numeric", minute:"2-digit"};
+    var sameYear = d.getFullYear()===now.getFullYear();
+    var day = startOfDay(d).getTime(), today=startOfDay(now).getTime();
+    var diff = Math.round((day-today)/86400000);
+    var hasTime = !(d.getHours()===0 && d.getMinutes()===0);
+    var label;
+    if(diff===0) label = "Today";
+    else if(diff===1) label = "Tomorrow";
+    else if(diff===-1) label = "Yesterday";
+    else label = d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:sameYear?undefined:"numeric"});
+    if(hasTime) label += " " + d.toLocaleTimeString(undefined,opts);
+    return label;
+  }
+
+  /* ---------- filtering ---------- */
+  function matches(t){
+    if(filter==="all") return true;
+    if(filter==="completed") return t.done;
+    if(t.done) return false;
+    if(filter==="important") return t.important;
+    if(filter==="today"){
+      if(!t.due) return true; // undated tasks live in "today" as the working list
+      var day = startOfDay(new Date(t.due)).getTime();
+      return day <= startOfDay(new Date()).getTime();
+    }
+    if(filter==="upcoming"){
+      if(!t.due) return false;
+      return startOfDay(new Date(t.due)).getTime() > startOfDay(new Date()).getTime();
+    }
+    return true;
+  }
+
+  function sortTasks(a,b){
+    // overdue/important first, then by due date, then by creation
+    var da = dueState(a), db = dueState(b);
+    var rank = function(t,s){ if(s==="over")return 0; if(t.important)return 1; if(s==="today")return 2; if(s==="future")return 3; return 4; };
+    var ra=rank(a,da), rb=rank(b,db);
+    if(ra!==rb) return ra-rb;
+    if(a.due && b.due) return new Date(a.due)-new Date(b.due);
+    if(a.due) return -1;
+    if(b.due) return 1;
+    return a.created-b.created;
+  }
+
+  /* ---------- rendering ---------- */
+  var tabsDef = [
+    {id:"today", label:"Today"},
+    {id:"upcoming", label:"Upcoming"},
+    {id:"important", label:"Important"},
+    {id:"all", label:"All"},
+    {id:"completed", label:"Done"}
+  ];
+
+  function counts(){
+    var now = startOfDay(new Date()).getTime();
+    return {
+      today: tasks.filter(function(t){ return !t.done && (!t.due || startOfDay(new Date(t.due)).getTime()<=now); }).length,
+      upcoming: tasks.filter(function(t){ return !t.done && t.due && startOfDay(new Date(t.due)).getTime()>now; }).length,
+      important: tasks.filter(function(t){ return !t.done && t.important; }).length,
+      all: tasks.filter(function(t){ return !t.done; }).length,
+      completed: tasks.filter(function(t){ return t.done; }).length
+    };
+  }
+
+  function render(){
+    // header
+    var now = new Date();
+    document.getElementById("todayLabel").textContent =
+      now.toLocaleDateString(undefined,{weekday:"long", month:"long", day:"numeric"});
+    var c = counts();
+    var over = tasks.filter(function(t){ return dueState(t)==="over"; }).length;
+    var sum = c.all===0 ? "Nothing on your plate. 🎉"
+      : c.all + (c.all===1?" task":" tasks") + " open"
+        + (c.important? " · "+c.important+" important":"")
+        + (over? " · "+over+" overdue":"");
+    document.getElementById("summary").textContent = sum;
+    document.getElementById("doneCount").textContent = c.completed;
+
+    // tabs
+    var tabsEl = document.getElementById("tabs");
+    tabsEl.innerHTML = "";
+    tabsDef.forEach(function(td){
+      var b = document.createElement("button");
+      b.className = "tab"+(filter===td.id?" active":"");
+      var n = c[td.id];
+      b.innerHTML = esc(td.label) + (n? ' <span class="count">'+n+'</span>' : "");
+      b.onclick = function(){ filter=td.id; render(); };
+      tabsEl.appendChild(b);
+    });
+
+    // list
+    var listEl = document.getElementById("list");
+    listEl.innerHTML = "";
+    var items = tasks.filter(matches).sort(sortTasks);
+
+    if(items.length===0){
+      var msg = {
+        today:"No tasks for today. Add one above.",
+        upcoming:"Nothing scheduled ahead.",
+        important:"No important tasks flagged.",
+        all:"Your list is empty. Add your first task above.",
+        completed:"No completed tasks yet."
+      }[filter];
+      listEl.innerHTML = '<div class="empty"><div class="big">🗒️</div>'+esc(msg)+'</div>';
+      return;
+    }
+
+    var ul = document.createElement("ul");
+    items.forEach(function(t){
+      var ds = dueState(t);
+      var li = document.createElement("li");
+      li.className = "item"+(t.done?" done":"")+(t.important&&!t.done?" important":"")+(ds==="over"?" overdue":"");
+
+      var badges = "";
+      if(t.important && !t.done) badges += '<span class="badge imp">★ Important</span>';
+      if(t.due){
+        var cls = ds==="over"?"due over":ds==="today"?"due today":"due";
+        badges += '<span class="badge '+cls+'">⏰ '+esc(fmtDue(t.due))+'</span>';
+      }
+
+      li.innerHTML =
+        '<div class="check '+(t.done?"done":"")+'" data-act="toggle" title="Mark complete">'
+          +'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+        +'</div>'
+        +'<div class="body">'
+          +'<div class="text">'+esc(t.text)+'</div>'
+          +(badges?'<div class="meta">'+badges+'</div>':'')
+        +'</div>'
+        +'<div class="rowbtns">'
+          +'<button class="iconbtn star '+(t.important?"on":"")+'" data-act="star" title="Toggle important">'+(t.important?'★':'☆')+'</button>'
+          +'<button class="iconbtn" data-act="edit" title="Edit">✎</button>'
+          +'<button class="iconbtn" data-act="del" title="Delete">🗑</button>'
+        +'</div>';
+
+      li.querySelector('[data-act=toggle]').onclick = function(){ toggle(t.id); };
+      li.querySelector('[data-act=star]').onclick = function(){ star(t.id); };
+      li.querySelector('[data-act=edit]').onclick = function(){ edit(t.id); };
+      li.querySelector('[data-act=del]').onclick = function(){ del(t.id); };
+      ul.appendChild(li);
+    });
+    listEl.appendChild(ul);
+  }
+
+  /* ---------- actions ---------- */
+  function add(){
+    var inp = document.getElementById("task");
+    var txt = inp.value.trim();
+    if(!txt) return;
+    var dueVal = document.getElementById("due").value;
+    tasks.push({
+      id:uid(), text:txt, done:false, important:composeImportant,
+      due: dueVal || null, created: Date.now(), notified:false
+    });
+    inp.value="";
+    document.getElementById("due").value="";
+    composeImportant=false;
+    document.getElementById("impToggle").classList.remove("on");
+    save(); render(); inp.focus();
+  }
+  function find(id){ for(var i=0;i<tasks.length;i++) if(tasks[i].id===id) return tasks[i]; return null; }
+  function toggle(id){ var t=find(id); if(t){ t.done=!t.done; if(t.done) t.notified=true; save(); render(); } }
+  function star(id){ var t=find(id); if(t){ t.important=!t.important; save(); render(); } }
+  function del(id){ tasks=tasks.filter(function(t){return t.id!==id;}); save(); render(); }
+  function edit(id){
+    var t=find(id); if(!t) return;
+    var v = window.prompt("Edit task:", t.text);
+    if(v!==null){ var s=v.trim(); if(s){ t.text=s; save(); render(); } }
+  }
+
+  /* ---------- composer controls ---------- */
+  document.getElementById("add").onclick = add;
+  document.getElementById("task").addEventListener("keydown", function(e){ if(e.key==="Enter") add(); });
+  document.getElementById("impToggle").onclick = function(){
+    composeImportant=!composeImportant;
+    this.classList.toggle("on", composeImportant);
+  };
+  document.getElementById("clearDone").onclick = function(){
+    var n = tasks.filter(function(t){return t.done;}).length;
+    if(n===0) return;
+    if(window.confirm("Clear "+n+" completed task"+(n>1?"s":"")+"?")){
+      tasks = tasks.filter(function(t){return !t.done;}); save(); render();
+    }
+  };
+
+  /* ---------- voice input (speak a task) ---------- */
+  (function(){
+    var micBtn = document.getElementById("mic");
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){ micBtn.classList.add("hidden"); return; } // no support -> hide, typing still works
+    var rec = new SR();
+    rec.lang = navigator.language || "en-US";
+    rec.interimResults = true;
+    rec.continuous = false;
+    var listening = false, base = "";
+    micBtn.onclick = function(){
+      if(listening){ try{ rec.stop(); }catch(e){} return; }
+      base = document.getElementById("task").value.trim();
+      try{ rec.start(); }catch(e){ return; }
+    };
+    rec.onstart = function(){ listening=true; micBtn.classList.add("listening"); micBtn.textContent="⏹"; document.getElementById("task").placeholder="Listening…"; };
+    function endUI(){ listening=false; micBtn.classList.remove("listening"); micBtn.textContent="🎤"; document.getElementById("task").placeholder="Add a task…"; }
+    rec.onend = endUI;
+    rec.onerror = endUI;
+    rec.onresult = function(ev){
+      var txt = "";
+      for(var i=0;i<ev.results.length;i++){ txt += ev.results[i][0].transcript; }
+      txt = txt.replace(/\s+/g," ").trim();
+      // capitalize first letter for a tidy task
+      if(txt) txt = txt.charAt(0).toUpperCase()+txt.slice(1);
+      var inp = document.getElementById("task");
+      inp.value = (base ? base+" " : "") + txt;
+      // when the engine signals a final result, add the task automatically
+      var last = ev.results[ev.results.length-1];
+      if(last && last.isFinal){
+        try{ rec.stop(); }catch(e){}
+        if(inp.value.trim()) add();
+      }
+    };
+  })();
+
+  /* ---------- reminders (while the app is open) ---------- */
+  var notifBtn = document.getElementById("notifBtn");
+  function updateNotifBtn(){
+    if(!("Notification" in window)){ notifBtn.textContent="🔔 Reminders not supported"; notifBtn.disabled=true; return; }
+    if(Notification.permission==="granted") notifBtn.textContent="🔔 Reminders on";
+    else if(Notification.permission==="denied") notifBtn.textContent="🔕 Reminders blocked";
+    else notifBtn.textContent="🔔 Enable reminders";
+  }
+  notifBtn.onclick = function(){
+    if(!("Notification" in window)) return;
+    Notification.requestPermission().then(updateNotifBtn);
+  };
+  function checkReminders(){
+    var now = Date.now();
+    var fired=false;
+    tasks.forEach(function(t){
+      if(t.done || t.notified || !t.due) return;
+      var d = new Date(t.due).getTime();
+      if(!isNaN(d) && d<=now){
+        t.notified=true; fired=true;
+        if(("Notification" in window) && Notification.permission==="granted"){
+          try{ new Notification("Task due"+(t.important?" (important)":""), {body:t.text}); }catch(e){}
+        }
+      }
+    });
+    if(fired){ save(); render(); }
+    else {
+      // still refresh overdue styling as time passes
+      render();
+    }
+  }
+
+  /* ---------- init ---------- */
+  load();
+  updateNotifBtn();
+  render();
+  // re-evaluate due/overdue once a minute
+  setInterval(checkReminders, 60000);
+  // reflect changes made in another tab
+  window.addEventListener("storage", function(e){ if(e.key===KEY){ load(); render(); } });
+})();
+</script>
+</body>
+</html>
